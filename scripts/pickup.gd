@@ -1,4 +1,6 @@
 extends Area2D
+
+const Art := preload("res://scripts/art.gd")
 ## Quantum orb (+energy), ribosome (checkpoint) and the Nucleus (goal).
 
 var kind := "orb"
@@ -50,18 +52,35 @@ func _draw() -> void:
 	match kind:
 		"orb":
 			var y := sin(t * 3.0) * 4.0
-			draw_circle(Vector2(0, y), 9, Color(0.1, 0.94, 1.0, 0.35))
-			draw_circle(Vector2(0, y), 5, Color("19f0ff"))
-			draw_circle(Vector2(-2, y - 2), 2, Color.WHITE)
+			Art.soft(self, Vector2(0, y), 30.0, Color(Art.AQUA, 0.45 + 0.1 * sin(t * 5.0)))
+			draw_circle(Vector2(0, y), 8.5, Art.INK)
+			draw_circle(Vector2(0, y), 7.0, Art.AQUA)
+			draw_circle(Vector2(0, y), 3.8, Color("e8ffff"))
+			draw_circle(Vector2(-2.5, y - 2.5), 1.8, Color.WHITE)
+			for i in 3:
+				var a := t * 1.8 + i * TAU / 3.0
+				draw_circle(Vector2(cos(a), sin(a) * 0.5) * 13.0 + Vector2(0, y), 1.8, Color(1, 1, 1, 0.9))
 		"ribo":
-			var a := 1.0 if used else 0.7
-			draw_circle(Vector2.ZERO, 24, Color(0.66, 0.96, 0.23, 0.25 * a))
-			draw_circle(Vector2(0, 6), 14, Color(0.23, 0.82, 0.42, a))
-			draw_circle(Vector2(0, -6), 11, Color(0.61, 1.0, 0.42, a))
-			draw_circle(Vector2(-5, -8), 3, Color.WHITE)
+			var on := 1.0 if used else 0.0
+			Art.soft(self, Vector2(0, -4), 38.0 + on * 10.0, Color(Art.MOSS, 0.28 + 0.3 * on))
+			# a little lime flower that opens when activated
+			for i in 6:
+				var a := i * TAU / 6.0 + t * 0.4 * on
+				var c := Vector2(cos(a), sin(a)) * (9.0 + 3.0 * on)
+				draw_circle(c + Vector2(0, -4), 6.2, Art.INK)
+				draw_circle(c + Vector2(0, -4), 5.0, Color("5fe08a") if on < 0.5 else Color("c8ff6b"))
+			draw_circle(Vector2(0, -4), 7.2, Art.INK)
+			draw_circle(Vector2(0, -4), 6.0, Art.SUN if on > 0.5 else Color("e6ffd0"))
+			Art.soft(self, Vector2(-2, -6), 4.0, Color(1, 1, 1, 0.9))
 		"goal":
-			var s := 1.0 + sin(t * 2.5) * 0.06
-			for r in range(60, 0, -6):
-				var k := (60.0 - r) / 60.0
-				draw_circle(Vector2.ZERO, r * s, Color(1.0, 0.24 + k * 0.5, 0.78, 0.18 + k * 0.5))
-			draw_circle(Vector2(-8, -10), 8, Color.WHITE)
+			var s := 1.0 + sin(t * 2.5) * 0.05
+			Art.soft(self, Vector2.ZERO, 150.0 * s, Color(1.0, 0.7, 0.9, 0.35))
+			for i in 8:
+				var a := t * 0.3 + i * TAU / 8.0
+				draw_line(Vector2(cos(a), sin(a)) * 34.0, Vector2(cos(a), sin(a)) * 70.0, Color(1, 1, 1, 0.35), 4.0, true)
+			draw_circle(Vector2.ZERO, 44.0 * s, Art.INK)
+			draw_circle(Vector2.ZERO, 41.0 * s, Art.CORAL)
+			draw_circle(Vector2(0, 3), 33.0 * s, Color("ff8fc4"))
+			draw_circle(Vector2(0, 6), 18.0 * s, Color("ffe66b"))
+			Art.soft(self, Vector2(-12, -14), 20.0, Color(1, 1, 1, 0.8))
+			draw_arc(Vector2.ZERO, 54.0 * s, 0.0, TAU, 48, Color(1, 1, 1, 0.5), 3.0, true)

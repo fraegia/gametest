@@ -1,4 +1,6 @@
 extends Area2D
+
+const Art := preload("res://scripts/art.gd")
 ## Acid bubble spat by floaters. Can be destroyed with the melee attack.
 
 var velocity := Vector2.ZERO
@@ -36,5 +38,7 @@ func _on_body(body: Node) -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 6, Color("ff3d00"))
-	draw_circle(Vector2.ZERO, 2.5, Color("ffe0c0"))
+	Art.soft(self, Vector2.ZERO, 16.0, Color(Art.ORANGE, 0.6))
+	draw_circle(Vector2.ZERO, 6.5, Art.INK)
+	draw_circle(Vector2.ZERO, 5.2, Color("ff7a3c"))
+	Art.soft(self, Vector2(-1.5, -1.5), 3.5, Color(1, 1, 1, 0.9))

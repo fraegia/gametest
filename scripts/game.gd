@@ -21,6 +21,7 @@ const PickupScript := preload("res://scripts/pickup.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const BgScript := preload("res://scripts/background.gd")
 const BurstScript := preload("res://scripts/burst.gd")
+const Art := preload("res://scripts/art.gd")
 
 # '#' solid, '^' acid, '.' empty
 var grid: Array = []
@@ -62,6 +63,7 @@ func _ready() -> void:
 	add_child(BgScript.new())
 	_build_walls()
 	_build_acid()
+	_build_deco()
 
 	enemies_root = Node2D.new()
 	add_child(enemies_root)
@@ -92,6 +94,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
+	if _deco:
+		_deco.queue_redraw()
+	if _acid_node:
+		_acid_node.queue_redraw()
 	toast_time -= delta
 	if not started and (Input.is_anything_pressed()):
 		started = true
@@ -195,27 +202,132 @@ func _build_walls() -> void:
 	add_child(draw_node)
 
 
+func _empty(tx: int, ty: int) -> bool:
+	if ty < 0 or ty >= H or tx < 0 or tx >= W:
+		return false
+	return grid[ty][tx] != "#"
+
+
+func _body_color(y: float) -> Color:
+	var k := clampf(y / (H * T), 0.0, 1.0)
+	return Art.MEMBRANE.lerp(Art.MEMBRANE_DEEP, k)
+
+
 func _draw_terrain(n: Node2D) -> void:
+	var R := 13.0
 	for y in H:
 		for x in W:
 			if grid[y][x] != "#":
 				continue
-			var r := Rect2(x * T, y * T, T, T)
-			n.draw_rect(r, COL_VIOLET)
-			var top: bool = y > 0 and grid[y - 1][x] != "#"
-			if top:
-				n.draw_rect(Rect2(x * T, y * T, T, 9), COL_LIME)
-				n.draw_rect(Rect2(x * T, y * T + 2, T, 2), Color("e2ff9a"))
-				n.draw_rect(Rect2(x * T, y * T + 8, T, 2), Color("7fcf1c"))
-			else:
-				n.draw_circle(Vector2(x * T + 9, y * T + 10), 3, COL_VIOLET_DARK)
-				n.draw_circle(Vector2(x * T + 24, y * T + 20), 2.5, COL_VIOLET_DARK)
+			var up := _empty(x, y - 1)
+			var dn := _empty(x, y + 1)
+			var lf := _empty(x - 1, y)
+			var rt := _empty(x + 1, y)
+			var corners := 0
+			if up and lf: corners |= 1
+			if up and rt: corners |= 2
+			if dn and rt: corners |= 4
+			if dn and lf: corners |= 8
+			var rect := Rect2(x * T, y * T, T, T)
+			var pts := Art.rounded_poly(rect, R, corners)
+			Art.fill_vgradient(n, pts, y * T, (y + 1) * T, _body_color(y * T), _body_color((y + 1) * T))
+	# soft organelle texture inside the body
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for y in H:
+		for x in W:
+			if grid[y][x] != "#":
+				continue
+			if rng.randf() < 0.22 and not (_empty(x, y - 1) or _empty(x, y + 1) or _empty(x - 1, y) or _empty(x + 1, y)):
+				var c := Vector2(x * T + rng.randf_range(6, 26), y * T + rng.randf_range(6, 26))
+				Art.soft(n, c, rng.randf_range(10, 26), Color(Art.MEMBRANE_LIGHT, 0.28))
+				n.draw_circle(c, rng.randf_range(2, 4), Color(Art.MEMBRANE_DEEP, 0.55))
+			elif rng.randf() < 0.1:
+				Art.soft(n, Vector2(x * T + 16, y * T + 16), 22, Color(Art.CORAL, 0.10))
+	# glossy membrane rim on every exposed edge
+	for y in H:
+		for x in W:
+			if grid[y][x] != "#":
+				continue
+			var x0 := float(x * T)
+			var y0 := float(y * T)
+			var up := _empty(x, y - 1)
+			var dn := _empty(x, y + 1)
+			var lf := _empty(x - 1, y)
+			var rt := _empty(x + 1, y)
+			if up:
+				var a := x0 + (R if lf else 0.0)
+				var b := x0 + T - (R if rt else 0.0)
+				n.draw_rect(Rect2(a, y0, b - a, 11), Art.MOSS_DARK)
+				n.draw_rect(Rect2(a, y0, b - a, 7), Art.MOSS)
+				n.draw_rect(Rect2(a, y0 + 1, b - a, 2.5), Color("eaffb0"))
+				if lf:
+					n.draw_arc(Vector2(x0 + R, y0 + R), R, PI, PI * 1.5, 7, Art.MOSS, 7.0, true)
+				if rt:
+					n.draw_arc(Vector2(x0 + T - R, y0 + R), R, PI * 1.5, TAU, 7, Art.MOSS, 7.0, true)
+			if lf:
+				var a2 := y0 + (R if up else 0.0)
+				var b2 := y0 + T - (R if dn else 0.0)
+				n.draw_line(Vector2(x0 + 1.5, a2), Vector2(x0 + 1.5, b2), Color(Art.MEMBRANE_LIGHT, 0.9), 3.0, true)
+			if rt:
+				var a3 := y0 + (R if up else 0.0)
+				var b3 := y0 + T - (R if dn else 0.0)
+				n.draw_line(Vector2(x0 + T - 1.5, a3), Vector2(x0 + T - 1.5, b3), Color(Art.MEMBRANE_DEEP, 0.9), 3.0, true)
+			if dn:
+				var a4 := x0 + (R if lf else 0.0)
+				var b4 := x0 + T - (R if rt else 0.0)
+				n.draw_line(Vector2(a4, y0 + T - 1.5), Vector2(b4, y0 + T - 1.5), Color(Art.INK, 0.55), 3.0, true)
 	for s in signs:
 		var lines: PackedStringArray = String(s[2]).split("\n")
 		for i in lines.size():
 			var pos := Vector2(s[0] * T, s[1] * T + i * 20)
-			n.draw_string_outline(ThemeDB.fallback_font, pos, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color("3a1688"))
+			n.draw_string_outline(ThemeDB.fallback_font, pos, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 8, Color(Art.INK, 0.8))
 			n.draw_string(ThemeDB.fallback_font, pos, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
+func _top_tiles() -> Array:
+	var out := []
+	for y in H:
+		for x in W:
+			if grid[y][x] == "#" and _empty(x, y - 1):
+				out.append(Vector2i(x, y))
+	return out
+
+
+var _acid_node: Node2D
+var _tops: Array = []
+var _deco: Node2D
+var _t := 0.0
+
+
+func _build_deco() -> void:
+	_tops = _top_tiles()
+	_deco = Node2D.new()
+	_deco.z_index = 0
+	_deco.draw.connect(_draw_deco)
+	add_child(_deco)
+
+
+func _draw_deco() -> void:
+	var cam_x := player.position.x if player else 0.0
+	for tt in _tops:
+		var wx: float = tt.x * T
+		if absf(wx - cam_x) > 620.0:
+			continue
+		var wy: float = tt.y * T
+		for k in 2:
+			var bx := wx + 6.0 + k * 18.0
+			var sway := sin(_t * 2.0 + bx * 0.05) * 3.0
+			var h: float = 6.0 + ((tt.x * 7 + k * 5) % 5)
+			var tip := Vector2(bx + sway, wy - h)
+			_deco.draw_line(Vector2(bx, wy + 2), tip, Art.MOSS, 3.0, true)
+			_deco.draw_circle(tip, 2.6, Color("eaffb0"))
+	for tt in _tops:
+		var wx2: float = tt.x * T
+		if absf(wx2 - cam_x) > 620.0:
+			continue
+		if (tt.x * 13 + tt.y * 7) % 5 == 0:
+			Art.soft(_deco, Vector2(wx2 + 16, tt.y * T - 6), 22.0, Color(Art.MOSS, 0.25 + 0.1 * sin(_t * 2.0 + wx2)))
 
 
 func _build_acid() -> void:
@@ -242,19 +354,33 @@ func _build_acid() -> void:
 	var draw_node := Node2D.new()
 	draw_node.draw.connect(_draw_acid.bind(draw_node))
 	add_child(draw_node)
-	var tw := create_tween().set_loops()
-	tw.tween_property(draw_node, "modulate:a", 0.8, 0.6)
-	tw.tween_property(draw_node, "modulate:a", 1.0, 0.6)
+	draw_node.z_index = 2
+	_acid_node = draw_node
 
 
 func _draw_acid(n: Node2D) -> void:
+	var cam_x := player.position.x if player else 0.0
 	for y in H:
 		for x in W:
-			if grid[y][x] == "^":
-				n.draw_rect(Rect2(x * T, y * T + 6, T, T - 6), COL_ORANGE)
-				n.draw_rect(Rect2(x * T, y * T + 6, T, 6), Color("ffc21a"))
-				n.draw_circle(Vector2(x * T + 10, y * T + 20), 2, Color("fff0a0"))
-				n.draw_circle(Vector2(x * T + 23, y * T + 25), 1.5, Color("fff0a0"))
+			if grid[y][x] != "^":
+				continue
+			var wx := float(x * T)
+			if absf(wx - cam_x) > 640.0:
+				continue
+			var wy := float(y * T)
+			var left_open: bool = x > 0 and grid[y][x - 1] != "^"
+			# translucent glowing pool
+			n.draw_polygon(PackedVector2Array([Vector2(wx, wy + 12), Vector2(wx + T, wy + 12), Vector2(wx + T, wy + T), Vector2(wx, wy + T)]), PackedColorArray([Color(1.0, 0.8, 0.25, 0.92), Color(1.0, 0.8, 0.25, 0.92), Color(1.0, 0.42, 0.2, 0.96), Color(1.0, 0.42, 0.2, 0.96)]))
+			var w1 := sin(_t * 2.4 + wx * 0.07) * 3.0
+			var w2 := sin(_t * 2.4 + (wx + T) * 0.07) * 3.0
+			n.draw_polygon(PackedVector2Array([Vector2(wx, wy + 12 + w1), Vector2(wx + T, wy + 12 + w2), Vector2(wx + T, wy + 22), Vector2(wx, wy + 22)]), PackedColorArray([Color("fff2a0"), Color("fff2a0"), Color(1, 0.9, 0.5, 0.5), Color(1, 0.9, 0.5, 0.5)]))
+			n.draw_line(Vector2(wx, wy + 12 + w1), Vector2(wx + T, wy + 12 + w2), Color.WHITE, 2.5, true)
+			var bub := fposmod(_t * 18.0 + wx * 3.1, 20.0)
+			n.draw_arc(Vector2(wx + 10 + sin(_t + wx) * 4.0, wy + 28 - bub), 3.0, 0.0, TAU, 10, Color(1, 1, 1, 0.8), 1.5, true)
+			if (x * 3 + y) % 4 == 0:
+				Art.soft(n, Vector2(wx + 16, wy + 10), 30.0, Color(1.0, 0.7, 0.2, 0.4))
+			if left_open:
+				pass
 
 
 func _on_acid_entered(body: Node) -> void:

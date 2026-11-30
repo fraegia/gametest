@@ -1,4 +1,6 @@
 extends Area2D
+
+const Art := preload("res://scripts/art.gd")
 ## Player projectile: Dardo RNA (single hit) and Onda quantica (piercing).
 
 var direction := 1
@@ -47,8 +49,12 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for k in range(-6, 7):
 			pts.append(Vector2(direction * (cos(k * 0.2) * 12.0 - 10.0), k * 3.4))
-		draw_polyline(pts, Color("d23cff"), 7.0)
-		draw_polyline(pts, Color.WHITE, 3.0)
+		Art.soft(self, Vector2.ZERO, 32.0, Color(0.85, 0.3, 1.0, 0.45))
+		draw_polyline(pts, Color(0.85, 0.3, 1.0, 0.85), 8.0, true)
+		draw_polyline(pts, Color.WHITE, 3.0, true)
 	else:
-		draw_rect(Rect2(-11, -4, 22, 8), Color("19f0ff"))
-		draw_rect(Rect2(-5, -2, 14, 4), Color.WHITE)
+		Art.soft(self, Vector2(-direction * 6.0, 0), 22.0, Color(Art.AQUA, 0.55))
+		Art.strand(self, Vector2(-direction * 26.0, 0), Vector2.ZERO, age * 30.0, 2.0, Color(Art.AQUA, 0.6), 4.0, 1.0)
+		draw_circle(Vector2.ZERO, 6.0, Art.INK)
+		draw_circle(Vector2.ZERO, 4.8, Art.AQUA)
+		draw_circle(Vector2(direction * 1.0, -1.0), 2.0, Color.WHITE)
